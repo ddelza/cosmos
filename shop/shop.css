@@ -63,6 +63,10 @@ input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:10px;pa
 .qty button{border:1.5px solid var(--line);background:#f5f7fb;font-size:1.25rem;font-weight:700;border-radius:10px 0 0 10px;padding:0}
 .qty button:last-child{border-radius:0 10px 10px 0}
 .qty input[type=text]{border-radius:0;border-left:0;border-right:0;text-align:center;padding:12px 2px}
+.amtrow{display:grid;grid-template-columns:1fr auto;gap:10px}
+.units{display:flex;gap:5px}
+.units button{border:1.5px solid var(--line);background:#fff;border-radius:10px;min-width:44px;padding:0 6px;font-weight:700;font-size:.95rem}
+.units button.on{background:var(--me);border-color:var(--me);color:#fff}
 .sum{margin-top:14px;border-radius:10px;padding:11px 12px;background:#f3f6fb;font-size:.92rem;line-height:1.55}
 .sum b{font-size:1.1rem}
 .sum.warn{background:var(--warnbg);color:var(--warn)}

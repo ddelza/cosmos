@@ -1,4 +1,4 @@
-// 코스모스 장보기 — 데이터: years/{year}/cosmosShop/items/{id} = { team, cat, name, price, qty, by, byId, at }
+// 코스모스 장보기 — 데이터: years/{year}/cosmosShop/items/{id} = { team, cat, name, price, qty, amt?, unit?(g|kg|ml|L, 1개 기준), by, byId, at }
 // 주소에 ?test=1 을 붙이면 cosmosShopTest 경로를 써서 실제 기록과 섞이지 않는다.
 (function () {
   var TEST = /[?&]test=1/.test(location.search);
@@ -7,6 +7,7 @@
   var won = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
   var num = function (s) { return parseInt(String(s).replace(/[^\d]/g, ''), 10) || 0; };
   var me = null, team = 2, cat = null, editing = null, sureId = null, started = false, loginTeam = 0;
+  var UNITS = ['g', 'kg', 'ml', 'L'], unit = 'g';
   var COL = { 1: 'var(--t1)', 2: 'var(--t2)', 3: 'var(--t3)' };
 
   SHOP_TEAMS.forEach(function (t) { t.cats.forEach(function (c) { c.budget = c.items.reduce(function (s, x) { return s + x[2]; }, 0); }); });
@@ -33,6 +34,22 @@
   }
   function tabsHtml(on) {
     return SHOP_TEAMS.map(function (x) { return '<button type="button" data-team="' + x.id + '" class="' + (x.id === on ? 'on' : '') + '" aria-pressed="' + (x.id === on) + '">' + x.name + '<small>' + x.place + '</small></button>'; }).join('');
+  }
+
+  /* ---------- 무게·부피 ---------- */
+  function amtVal() { var n = parseFloat($('inAmt').value); return n > 0 ? n : 0; }
+  function trim(n) { return (Math.round(n * 1000) / 1000).toLocaleString('ko-KR', { maximumFractionDigits: 3 }); }
+  function fmtAmt(base, liquid) { return base >= 1000 ? trim(base / 1000) + (liquid ? 'L' : 'kg') : trim(base) + (liquid ? 'ml' : 'g'); }
+  function baseAmt(x) { return (Number(x.amt) || 0) * (x.qty || 1) * (x.unit === 'kg' || x.unit === 'L' ? 1000 : 1); }
+  function isLiquid(x) { return x.unit === 'ml' || x.unit === 'L'; }
+  // 같은 물건 여러 건의 합계. 무게와 부피가 섞이면 따로 적는다.
+  function sumAmt(list) {
+    var g = 0, ml = 0;
+    list.forEach(function (x) { if (isLiquid(x)) ml += baseAmt(x); else g += baseAmt(x); });
+    return [g ? fmtAmt(g, false) : '', ml ? fmtAmt(ml, true) : ''].filter(Boolean).join(' + ');
+  }
+  function renderUnits() {
+    $('units').innerHTML = UNITS.map(function (u) { return '<button type="button" data-unit="' + u + '" class="' + (u === unit ? 'on' : '') + '" aria-pressed="' + (u === unit) + '">' + u + '</button>'; }).join('');
   }
 
   /* ---------- 그리기 (입력칸은 다시 그리지 않음: 한글 조합이 깨지지 않게) ---------- */
@@ -71,7 +88,7 @@
     $('chips').innerHTML = c.items.map(function (x, i) {
       var got = s.list.filter(function (y) { return y.team === team && y.cat === cat && y.name === x[0]; });
       return '<button type="button" data-item="' + i + '" class="' + (got.length ? 'done ' : '') + (cur === x[0] ? 'on' : '') + '">' + (got.length ? '<span class="ck">✓ </span>' : '') + esc(x[0]) +
-        '<small>' + (got.length ? esc(got[0].by) + ' 담음' : esc(x[1]) + ' · 약 ' + won(x[2]) + '원') + '</small></button>';
+        '<small>' + (got.length ? esc(got[0].by) + ' 담음' + (sumAmt(got) ? ' · ' + sumAmt(got) : '') + '<br>계획 ' + esc(x[1]) : esc(x[1]) + ' · 약 ' + won(x[2]) + '원') + '</small></button>';
     }).join('');
   }
   function check() {
@@ -91,7 +108,7 @@
   function renderSum() {
     var r = check();
     $('sum').className = 'sum ' + r.level;
-    $('sum').innerHTML = r.v ? '<b>합계 ' + won(r.v) + '원</b><br>' + esc(r.msg) : '가격을 적으면 남는 돈을 바로 계산해요.';
+    $('sum').innerHTML = r.v ? '<b>합계 ' + won(r.v) + '원' + (amtVal() ? ' · ' + sumAmt([{ amt: amtVal(), unit: unit, qty: r.qty }]) : '') + '</b><br>' + esc(r.msg) : '가격을 적으면 남는 돈을 바로 계산해요.';
     $('save').disabled = !r.v || !$('inItem').value.trim() || (r.level === 'bad' && !me.teacher);
     $('save').textContent = editing ? '고친 내용 저장' : '담기';
   }
@@ -102,7 +119,7 @@
     $('list').innerHTML = l.length ? l.map(function (x) {
       var c = C(x.team, x.cat), mine = me.teacher || x.byId === me.id, sure = sureId === x.id;
       return '<div class="item"><div class="n"><b>' + esc(x.name) + '</b><small>' + esc(c ? c.name : '') + '<br>' + esc(x.by) + ' ' + when(x.at) + (x.pending ? ' <span class="wait">전송 대기</span>' : '') + '</small></div>' +
-        '<div class="p">' + won(x.price * x.qty) + '원' + (x.qty > 1 ? '<small>' + won(x.price) + ' × ' + x.qty + '</small>' : '') +
+        '<div class="p">' + won(x.price * x.qty) + '원' + (x.qty > 1 ? '<small>' + won(x.price) + ' × ' + x.qty + '</small>' : '') + (baseAmt(x) ? '<small>' + sumAmt([x]) + '</small>' : '') +
         (mine ? '<div class="act"><button data-edit="' + esc(x.id) + '">고치기</button><button data-del="' + esc(x.id) + '" class="' + (sure ? 'sure' : '') + '">' + (sure ? '정말 빼기' : '빼기') + '</button></div>' : '') + '</div></div>';
     }).join('') : '<p class="empty">' + (Store.status().loaded ? '아직 담은 물건이 없어요. 위에서 항목을 골라 첫 물건을 적어 주세요.' : '불러오는 중이에요.') + '</p>';
   }
@@ -123,7 +140,7 @@
   /* ---------- 동작 ---------- */
   function keep() { localStorage.setItem(AKEY, JSON.stringify(me)); }
   function resetForm(keepCat) {
-    editing = null; $('inItem').value = ''; $('inPrice').value = ''; $('inQty').value = '1';
+    editing = null; $('inItem').value = ''; $('inPrice').value = ''; $('inQty').value = '1'; $('inAmt').value = '';
     if (!keepCat) cat = null;
     $('cancel').classList.add('hidden'); $('formTitle').textContent = '무엇을 담았나요?';
   }
@@ -149,7 +166,7 @@
   $('cats').onclick = function (e) {
     var b = e.target.closest('[data-cat]'); if (!b) return;
     if (editing) cat = b.dataset.cat;
-    else { cat = b.dataset.cat === cat ? null : b.dataset.cat; $('inItem').value = ''; }
+    else { cat = b.dataset.cat === cat ? null : b.dataset.cat; $('inItem').value = ''; unit = cat === 'drink' || cat === 'water' ? 'L' : 'g'; renderUnits(); }
     render(); if (cat) toEntry();
   };
   $('chips').onclick = function (e) {
@@ -159,13 +176,18 @@
   $('inItem').oninput = renderSum;
   $('inPrice').oninput = function () { var n = Math.min(num(this.value), 9999999); this.value = n ? won(n) : ''; renderSum(); };
   $('inQty').oninput = function () { this.value = this.value.replace(/[^\d]/g, '').slice(0, 3); renderSum(); };
+  $('inAmt').oninput = function () { this.value = this.value.replace(/,/g, '.').replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1').slice(0, 7); renderSum(); };
+  $('units').onclick = function (e) { var b = e.target.closest('[data-unit]'); if (b) { unit = b.dataset.unit; renderUnits(); renderSum(); } };
+  renderUnits();
   $('qm').onclick = function () { $('inQty').value = Math.max(1, num($('inQty').value) - 1); renderSum(); };
   $('qp').onclick = function () { $('inQty').value = Math.min(999, num($('inQty').value) + 1); renderSum(); };
   $('save').onclick = function () {
     var r = check(), name = $('inItem').value.trim();
     if (!r.v || !name || (r.level === 'bad' && !me.teacher)) return;
     var old = editing && Store.items().find(function (x) { return x.id === editing; });
-    Store.put(editing || Store.newId(), { team: team, cat: cat, name: name.slice(0, 40), price: r.price, qty: r.qty, by: old ? old.by : me.label, byId: old ? old.byId : me.id, at: old ? old.at : Date.now() });
+    var rec = { team: team, cat: cat, name: name.slice(0, 40), price: r.price, qty: r.qty, by: old ? old.by : me.label, byId: old ? old.byId : me.id, at: old ? old.at : Date.now() };
+    if (amtVal()) { rec.amt = amtVal(); rec.unit = unit; }
+    Store.put(editing || Store.newId(), rec);
     if (document.activeElement) document.activeElement.blur();
     resetForm(true); render();
   };
@@ -175,6 +197,7 @@
     if (ed) {
       var x = Store.items().find(function (y) { return y.id === ed.dataset.edit; }); if (!x) return;
       editing = x.id; cat = x.cat; $('inItem').value = x.name; $('inPrice').value = won(x.price); $('inQty').value = x.qty;
+      $('inAmt').value = x.amt || ''; if (UNITS.indexOf(x.unit) >= 0) unit = x.unit; renderUnits();
       $('formTitle').textContent = '「' + x.name + '」 고치기'; $('cancel').classList.remove('hidden');
       render(); toEntry();
     } else if (del) {
