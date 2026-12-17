@@ -73,6 +73,41 @@ input[type=text]{width:100%;border:1.5px solid var(--line);border-radius:10px;pa
 .sum.bad{background:var(--badbg);color:var(--bad)}
 .link{border:0;background:none;text-decoration:underline;color:var(--dim);font-size:.9rem;padding:12px;width:100%}
 
+/* 엑셀 표 */
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.tools button,.tools a,.xlbar a,.xlbar button{border:1.5px solid #1d6f42;background:#fff;color:#1d6f42;border-radius:10px;padding:11px 8px;font-weight:700;font-size:.92rem;text-align:center;text-decoration:none;line-height:1.3}
+.xl{position:fixed;inset:0;z-index:20;background:#fff;display:flex;flex-direction:column}
+.xlbar{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#1d6f42;color:#fff}
+.xlbar h2{flex:1;margin:0;font-size:1.05rem}
+.xlbar a,.xlbar button{border-color:#fff;padding:9px 12px}
+.xlnote{margin:0;padding:8px 12px;font-size:.82rem;color:var(--dim);line-height:1.45}
+.xlscroll{flex:1;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border-top:1px solid #c9ced6}
+.xl table{border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.35}
+.xl th,.xl td{border-right:1px solid #d4d8de;border-bottom:1px solid #d4d8de;padding:6px 7px;background:#fff}
+.xl td{vertical-align:middle;white-space:nowrap}
+.xl th{background:#eef0f3;color:#5d6880;font-weight:500;font-size:11.5px;text-align:center;min-width:30px;padding:4px}
+.xl tbody th{position:sticky;left:0;z-index:2}
+.xl .abc th{position:sticky;top:0;z-index:3}
+.xl .abc th:first-child{left:0;z-index:4}
+.xl .it{position:sticky;left:30px;z-index:1;min-width:112px;max-width:132px;white-space:normal;box-shadow:1px 0 0 #b9bfc9}
+.xl .num{text-align:right;white-space:nowrap}
+.xl .r-title td{font-weight:800;font-size:15px;max-width:none}
+.xl .r-note td{color:var(--dim);max-width:none}
+.xl .r-title span,.xl .r-note span{position:sticky;left:40px;white-space:nowrap}
+.xl .r-head td{background:#1f3864;color:#fff;font-weight:700;text-align:center;white-space:nowrap}
+.xl .r-sub td{background:#dde6f3;font-weight:700}
+.xl .r-sum td{background:#fff2cc;font-weight:800}
+.xl .r-sub td:nth-child(2),.xl .r-sum td:nth-child(2){white-space:nowrap;overflow-wrap:normal}
+.xl .r-sub .it,.xl .r-sum .it{position:static;box-shadow:none}
+.xl .r-sub td:nth-child(2),.xl .r-sum td:nth-child(2){position:sticky;left:30px;z-index:1}
+.xl .r-item .live,.xl .r-extra .live{background:#e6f4ec;color:#12643f;font-weight:700}
+.xl .r-got td:nth-child(2){color:#12643f}
+.xl .r-over .live{background:var(--badbg);color:var(--bad)}
+.xl .r-extra td{background:#f6f7f9}
+.xltabs{display:flex;background:#eef0f3;border-top:1px solid #c9ced6;padding:0 6px env(safe-area-inset-bottom);overflow-x:auto}
+.xltabs button{border:0;background:none;padding:13px 18px;font-weight:600;font-size:.95rem;color:var(--dim);white-space:nowrap;border-bottom:3px solid transparent}
+.xltabs button.on{background:#fff;color:#1d6f42;font-weight:800;border-bottom-color:#1d6f42}
+
 /* 목록 */
 .item{display:flex;gap:10px;padding:11px 0;border-top:1px solid var(--line);align-items:center}
 .item:first-child{border-top:0}

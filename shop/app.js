@@ -61,7 +61,7 @@
     $('net').textContent = (TEST ? '[시험용] ' : '') + (st.pending ? '전송 대기 ' + st.pending + '건' : st.state === 'live' ? '실시간 연결됨' : st.state === 'connecting' ? '연결 중' : '연결 끊김, 다시 연결 중');
     $('tabs').innerHTML = tabsHtml(team);
     $('teamMoney').innerHTML = '<div class="row"><div class="money">' + won(sp) + '<span> / ' + won(t.cap) + '원</span></div>' + leftHtml(sp, t.cap) + '</div>' + bar(sp, t.cap);
-    renderAlert(s); renderCats(s); renderChips(s); renderSum(); renderList(s); renderBoard(s);
+    renderAlert(s); renderCats(s); renderChips(s); renderSum(); renderList(s); renderBoard(s); SheetView.render(s.list);
     var over = s.all > SHOP_TOTAL || SHOP_TEAMS.some(function (x) { return (s.team[x.id] || 0) > x.cap; });
     $('handle').classList.toggle('bad', over);
     $('handle').innerHTML = '전체 현황<span>' + Math.round(s.all / SHOP_TOTAL * 100) + '%</span>';
@@ -208,6 +208,12 @@
   };
   $('handle').onclick = function () { panel(true); };
   $('close').onclick = $('shade').onclick = function () { panel(false); };
+  // 엑셀 표: 휴대폰 뒤로 가기로도 닫히게 기록을 하나 쌓는다
+  $('xlOpen').onclick = function () { SheetView.show(team); history.pushState({ xl: 1 }, ''); render(); };
+  $('xlClose').onclick = function () { history.back(); };
+  $('xlTabs').onclick = function (e) { var b = e.target.closest('[data-sheet]'); if (b) { SheetView.pick(+b.dataset.sheet); render(); } };
+  window.addEventListener('popstate', function () { if (SheetView.isOpen()) { SheetView.hide(); $('xlOpen').focus({ preventScroll: true }); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SheetView.isOpen()) history.back(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('panel').classList.contains('open')) panel(false); });
   $('logout').onclick = function () { localStorage.removeItem(AKEY); location.reload(); };
 
