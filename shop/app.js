@@ -2,11 +2,11 @@
 // 주소에 ?test=1 을 붙이면 cosmosShopTest 경로를 써서 실제 기록과 섞이지 않는다.
 (function () {
   var TEST = /[?&]test=1/.test(location.search);
-  var AKEY = 'cosmosShopAuth2' + (TEST ? 'Test' : '');
+  var AKEY = 'cosmosShopAuth3' + (TEST ? 'Test' : '');
   var $ = function (id) { return document.getElementById(id); };
   var won = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
   var num = function (s) { return parseInt(String(s).replace(/[^\d]/g, ''), 10) || 0; };
-  var me = null, team = 4, cat = null, editing = null, sureId = null, started = false, loginTeam = 0;
+  var me = null, team = 3, cat = null, editing = null, sureId = null, started = false, loginTeam = 0;
   var UNITS = ['g', 'kg', 'ml', 'L'], unit = 'g';
   var COL = { 1: 'var(--t1)', 2: 'var(--t2)', 3: 'var(--t3)', 4: 'var(--t4)' };
 
@@ -262,7 +262,7 @@
     $('loginBtn').disabled = false;
   };
   async function enter(u) {
-    me = u; team = T(u.team) ? u.team : 4; keep();
+    me = u; team = T(u.team) ? u.team : 3; keep();
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = u.label; window.scrollTo(0, 0); render();
     if (started) return;

@@ -7,12 +7,19 @@ import openpyxl
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 js = "global.window={};require(process.argv[1]);console.log(JSON.stringify(window.SHOP_TEAMS))"
 teams = json.loads(subprocess.run(['node', '-e', js, os.path.join(ROOT, 'plan.js')], capture_output=True, encoding='utf8', check=True).stdout)
+# 엑셀 '구분' → 앱 항목 id
+GROUP = {'고기': ('grill', 'shabu'), '저녁 곁들이': ('side', 'veg', 'sauce', 'rice'), '랜덤 전골': ('hotpot',),
+         '야식': ('night', 'snack', 'fruit'), '음료': ('drink', 'water'), '아침': ('morning',), '일회용품·소모품': ('dish', 'clean')}
 key = {}
 for t in teams:
     for c in t['cats']:
         for name, _, price in c['items']:
-            assert (t['id'], price) not in key, ('금액이 겹침', t['id'], price)
-            key[t['id'], price] = [t['id'], c['id'], '*' if c.get('free') else name]
+            key.setdefault((t['id'], price), []).append([t['id'], c['id'], '*' if c.get('free') else name])
+def find(tm, price, group):
+    g = next(v for k, v in GROUP.items() if group.startswith(k))
+    m = [k for k in key[tm, price] if k[1] in g]
+    assert len(m) == 1, ('짝을 못 찾음', tm, price, group)
+    return m[0]
 
 wb = openpyxl.load_workbook(os.path.join(ROOT, 'plan.xlsx'), data_only=True)
 out = []
@@ -31,11 +38,11 @@ for ws in wb:
         elif not any(c[1:]): row['t'] = 'note'
         else:
             row['t'] = 'item'
-            tm, price = (team, c[4]) if team else (int(c[6][0]), c[5])
-            row['k'] = key[tm, price]
-            used.add((tm, price))
+            tm, price, grp = (team, c[4], c[1]) if team else (int(c[6][0]), c[5], c[0])
+            row['k'] = find(tm, price, grp)
+            used.add(tuple(row['k']))
         rows.append(row)
-    want = {k for k in key if not team or k[0] == team}
+    want = {tuple(x) for k, v in key.items() for x in v if not team or k[0] == team}
     assert used == want, (ws.title, '짝이 안 맞음', want ^ used)
     out.append({'name': ws.title, 'team': team, 'cols': n, 'rows': rows})
 with open(os.path.join(ROOT, 'sheet.js'), 'w', encoding='utf8', newline='\n') as f:
