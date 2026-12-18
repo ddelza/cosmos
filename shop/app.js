@@ -2,25 +2,35 @@
 // 주소에 ?test=1 을 붙이면 cosmosShopTest 경로를 써서 실제 기록과 섞이지 않는다.
 (function () {
   var TEST = /[?&]test=1/.test(location.search);
-  var AKEY = 'cosmosShopAuth' + (TEST ? 'Test' : '');
+  var AKEY = 'cosmosShopAuth2' + (TEST ? 'Test' : '');
   var $ = function (id) { return document.getElementById(id); };
   var won = function (n) { return Math.round(n).toLocaleString('ko-KR'); };
   var num = function (s) { return parseInt(String(s).replace(/[^\d]/g, ''), 10) || 0; };
-  var me = null, team = 2, cat = null, editing = null, sureId = null, started = false, loginTeam = 0;
+  var me = null, team = 4, cat = null, editing = null, sureId = null, started = false, loginTeam = 0;
   var UNITS = ['g', 'kg', 'ml', 'L'], unit = 'g';
-  var COL = { 1: 'var(--t1)', 2: 'var(--t2)', 3: 'var(--t3)' };
+  var COL = { 1: 'var(--t1)', 2: 'var(--t2)', 3: 'var(--t3)', 4: 'var(--t4)' };
 
-  SHOP_TEAMS.forEach(function (t) { t.cats.forEach(function (c) { c.budget = c.items.reduce(function (s, x) { return s + x[2]; }, 0); }); });
+  SHOP_TEAMS.forEach(function (t) {
+    t.cats.forEach(function (c) { c.budget = c.items.reduce(function (s, x) { return s + x[2]; }, 0); });
+    t.budget = t.cats.reduce(function (s, c) { return s + c.budget; }, 0);
+  });
+  SHOP_STORES.forEach(function (st) { st.teams = SHOP_TEAMS.filter(function (t) { return t.store === st.id; }); });
+  var ST = function (id) { return SHOP_STORES.find(function (x) { return x.id === id; }); };
+  var storeOf = function (tid) { var t = T(tid); return t && ST(t.store); };
+  // 가게 이름: 조가 하나면 "1조 황우축산", 여럿이면 "하나로마트(2·3·4조)"
+  var storeLabel = function (st) { return st.teams.length > 1 ? st.name + '(' + st.teams.map(function (t) { return t.id; }).join('·') + '조)' : st.teams[0].name + ' ' + st.name; };
   var T = function (id) { return SHOP_TEAMS.find(function (t) { return t.id === id; }); };
   var C = function (tid, cid) { var t = T(tid); return t && t.cats.find(function (c) { return c.id === cid; }); };
 
   /* ---------- 계산 ---------- */
   function totals(exceptId) {
-    var r = { all: 0, team: {}, cat: {}, list: Store.items() };
+    var r = { all: 0, team: {}, cat: {}, store: {}, mine: {}, list: Store.items() };
     r.list.forEach(function (x) {
       if (x.id === exceptId) return;
       var v = x.price * x.qty, k = x.team + '/' + x.cat;
       r.all += v; r.team[x.team] = (r.team[x.team] || 0) + v; r.cat[k] = (r.cat[k] || 0) + v;
+      var st = storeOf(x.team); if (st) r.store[st.id] = (r.store[st.id] || 0) + v;
+      if (me && x.byId === me.id) r.mine[k] = (r.mine[k] || 0) + v;
     });
     return r;
   }
@@ -55,21 +65,22 @@
   /* ---------- 그리기 (입력칸은 다시 그리지 않음: 한글 조합이 깨지지 않게) ---------- */
   function render() {
     if (!me) return;
-    var s = totals(), st = Store.status(), t = T(team), sp = s.team[team] || 0;
+    var s = totals(), st = Store.status(), t = T(team), sp = s.team[team] || 0, sto = ST(t.store), ss = s.store[sto.id] || 0;
     document.body.className = 't' + team + ($('panel').classList.contains('open') ? ' side' : '');
     $('net').className = 'net' + (st.state === 'live' && !st.pending ? '' : ' off');
     $('net').textContent = (TEST ? '[시험용] ' : '') + (st.pending ? '전송 대기 ' + st.pending + '건' : st.state === 'live' ? '실시간 연결됨' : st.state === 'connecting' ? '연결 중' : '연결 끊김, 다시 연결 중');
     $('tabs').innerHTML = tabsHtml(team);
-    $('teamMoney').innerHTML = '<div class="row"><div class="money">' + won(sp) + '<span> / ' + won(t.cap) + '원</span></div>' + leftHtml(sp, t.cap) + '</div>' + bar(sp, t.cap);
+    $('teamMoney').innerHTML = '<div class="slabel">' + storeLabel(sto) + ' 상한</div><div class="row"><div class="money">' + won(ss) + '<span> / ' + won(sto.cap) + '원</span></div>' + leftHtml(ss, sto.cap) + '</div>' + bar(ss, sto.cap) +
+      (sto.teams.length > 1 ? '<div class="row tline"><span>' + t.name + ' ' + won(sp) + ' / 예상 ' + won(t.budget) + '원</span><span class="' + (sp > t.budget ? 'bad' : '') + '">' + (sp > t.budget ? '예상보다 ' + won(sp - t.budget) + '원 많음' : won(t.budget - sp) + '원 남음') + '</span></div>' : '');
     renderAlert(s); renderCats(s); renderChips(s); renderSum(); renderList(s); renderBoard(s); SheetView.render(s.list);
-    var over = s.all > SHOP_TOTAL || SHOP_TEAMS.some(function (x) { return (s.team[x.id] || 0) > x.cap; });
+    var over = s.all > SHOP_TOTAL || SHOP_STORES.some(function (x) { return (s.store[x.id] || 0) > x.cap; });
     $('handle').classList.toggle('bad', over);
     $('handle').innerHTML = '전체 현황<span>' + Math.round(s.all / SHOP_TOTAL * 100) + '%</span>';
   }
   function renderAlert(s) {
     var bad = [];
     if (s.all > SHOP_TOTAL) bad.push('전체 예산 ' + won(s.all - SHOP_TOTAL) + '원 초과');
-    SHOP_TEAMS.forEach(function (x) { var v = s.team[x.id] || 0; if (v > x.cap) bad.push(x.name + ' 상한 ' + won(v - x.cap) + '원 초과'); });
+    SHOP_STORES.forEach(function (x) { var v = s.store[x.id] || 0; if (v > x.cap) bad.push(storeLabel(x) + ' 상한 ' + won(v - x.cap) + '원 초과'); });
     var near = !bad.length && s.all >= SHOP_TOTAL * 0.95;
     $('alert').className = bad.length ? 'alert' : near ? 'alert near' : '';
     $('alert').textContent = bad.length ? bad.join(' · ') + '. 계산 전에 물건을 빼 주세요.' : near ? '전체 예산이 ' + won(SHOP_TOTAL - s.all) + '원 남았어요.' : '';
@@ -95,14 +106,17 @@
     var price = num($('inPrice').value), qty = num($('inQty').value), v = price * qty;
     var r = { v: v, price: price, qty: qty, level: '', msg: '' };
     if (!v || !cat) return r;
-    var s = totals(editing), t = T(team), c = C(team, cat);
-    var allLeft = SHOP_TOTAL - s.all - v, teamLeft = t.cap - (s.team[team] || 0) - v, catLeft = c.budget - (s.cat[team + '/' + cat] || 0) - v;
-    if (allLeft < 0 || teamLeft < 0) {
+    var s = totals(editing), t = T(team), c = C(team, cat), sto = ST(t.store);
+    var allLeft = SHOP_TOTAL - s.all - v, storeLeft = sto.cap - (s.store[sto.id] || 0) - v, catLeft = c.budget - (s.cat[team + '/' + cat] || 0) - v;
+    var teamLeft = t.budget - (s.team[team] || 0) - v, mineLeft = c.each ? c.each - (s.mine[team + '/' + cat] || 0) - v : 0;
+    if (allLeft < 0 || storeLeft < 0) {
       r.level = 'bad';
-      r.msg = (teamLeft < 0 ? t.name + ' 상한을 ' + won(-teamLeft) : '전체 예산을 ' + won(-allLeft)) + '원 넘어요. ' + (me.teacher ? '선생님은 그래도 담을 수 있어요.' : '다른 물건을 빼거나 선생님께 말씀드려 주세요.');
-    } else if (catLeft < 0) {
-      r.level = 'warn'; r.msg = '이 항목 예상보다 ' + won(-catLeft) + '원 많아요. 담을 수는 있지만 다른 데서 아껴야 해요.';
-    } else r.msg = '담고 나면 이 항목에서 ' + won(catLeft) + '원, ' + t.name + '에서 ' + won(teamLeft) + '원 남아요.';
+      r.msg = (storeLeft < 0 ? storeLabel(sto) + ' 상한을 ' + won(-storeLeft) : '전체 예산을 ' + won(-allLeft)) + '원 넘어요. ' + (me.teacher ? '선생님은 그래도 담을 수 있어요.' : '다른 물건을 빼거나 선생님께 말씀드려 주세요.');
+    } else if (mineLeft < 0) {
+      r.level = 'warn'; r.msg = '내 몫 ' + won(c.each) + '원보다 ' + won(-mineLeft) + '원 많아요. 담을 수는 있지만 줄여 보세요.';
+    } else if (catLeft < 0 || teamLeft < 0) {
+      r.level = 'warn'; r.msg = (catLeft < 0 ? '이 항목' : t.name) + ' 예상보다 ' + won(-Math.min(catLeft, teamLeft)) + '원 많아요. 담을 수는 있지만 다른 데서 아껴야 해요.';
+    } else r.msg = (c.each ? '내 몫에서 ' + won(mineLeft) + '원, ' : '이 항목에서 ' + won(catLeft) + '원, ') + storeLabel(sto) + ' 상한까지 ' + won(storeLeft) + '원 남아요.';
     return r;
   }
   function renderSum() {
@@ -127,13 +141,17 @@
     var den = Math.max(SHOP_TOTAL, s.all);
     $('board').innerHTML = '<div class="big">' + won(s.all) + '<span> / ' + won(SHOP_TOTAL) + '원</span></div>' + leftHtml(s.all, SHOP_TOTAL) +
       '<div class="bar tall">' + SHOP_TEAMS.map(function (t) { return '<i style="--c:' + COL[t.id] + ';width:' + (s.team[t.id] || 0) / den * 100 + '%"></i>'; }).join('') + '</div>' +
-      SHOP_TEAMS.map(function (t) {
+      SHOP_STORES.map(function (st) {
+        var sv = s.store[st.id] || 0;
+        return '<section class="ssec"><h3>' + storeLabel(st) + ' 상한</h3><div class="row"><div><b>' + won(sv) + '</b> / ' + won(st.cap) + '원</div>' + leftHtml(sv, st.cap) + '</div>' + bar(sv, st.cap, 'var(--ink)') +
+      st.teams.map(function (t) {
         var v = s.team[t.id] || 0;
-        return '<section class="tsec" style="--c:' + COL[t.id] + '"><h3>' + t.name + ' ' + t.full + '</h3><div class="row"><div><b>' + won(v) + '</b> / ' + won(t.cap) + '원</div>' + leftHtml(v, t.cap) + '</div>' + bar(v, t.cap, COL[t.id]) +
+        return '<div class="tsec" style="--c:' + COL[t.id] + '"><h4>' + t.name + ' ' + t.full + '</h4><div class="row"><div><b>' + won(v) + '</b> / 예상 ' + won(t.budget) + '원</div>' + (v > t.budget ? '<div class="left warn">예상보다 ' + won(v - t.budget) + '원 많음</div>' : '') + '</div>' +
           t.cats.map(function (c) {
             var cv = s.cat[t.id + '/' + c.id] || 0;
             return '<div class="crow"><div class="row"><span>' + c.name + '</span><span class="amt"><b>' + won(cv) + '</b> / ' + won(c.budget) + '</span></div>' + bar(cv, c.budget, COL[t.id]) + (cv > c.budget ? '<div class="st">예상보다 ' + won(cv - c.budget) + '원 초과</div>' : '') + '</div>';
-          }).join('') + '</section>';
+          }).join('') + '</div>';
+      }).join('') + '</section>';
       }).join('');
   }
 
@@ -244,7 +262,7 @@
     $('loginBtn').disabled = false;
   };
   async function enter(u) {
-    me = u; team = T(u.team) ? u.team : 2; keep();
+    me = u; team = T(u.team) ? u.team : 4; keep();
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     $('who').textContent = u.label; window.scrollTo(0, 0); render();
     if (started) return;
